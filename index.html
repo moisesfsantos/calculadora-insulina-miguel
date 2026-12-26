@@ -31,7 +31,7 @@
     .meal-btn span { font-size: 12px; color: var(--muted); }
     label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
     input { width: 100%; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 16px; }
-    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
     .food-box { border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px; margin-top: 8px; background: #f8fafc; display: none; }
     .food-box.show { display: block; }
     .food-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; color: var(--teal-dark); margin-bottom: 6px; }
@@ -92,6 +92,7 @@
 
       <div class="food-box show" id="food1">
         <div class="food-head"><span>ALIMENTO 1</span><span id="sub1">= 0,0</span></div>
+        <div><label for="nome1">Nome do Alimento 1</label><input id="nome1" type="text" placeholder="" /></div>
         <div class="row2">
           <div><label for="peso1">Peso 1 (g)</label><input id="peso1" type="text" inputmode="decimal" placeholder="0" /></div>
           <div><label for="carbo1">Carbo 1 (×)</label><input id="carbo1" type="text" inputmode="decimal" value="1" /></div>
@@ -100,6 +101,7 @@
 
       <div class="food-box" id="food2">
         <div class="food-head"><span>ALIMENTO 2</span><span><span id="sub2">= 0,0</span> <button type="button" class="remove-btn" data-remove="2">×</button></span></div>
+        <div><label for="nome2">Nome do Alimento 2</label><input id="nome2" type="text" placeholder="" /></div>
         <div class="row2">
           <div><label for="peso2">Peso 2 (g)</label><input id="peso2" type="text" inputmode="decimal" placeholder="0" /></div>
           <div><label for="carbo2">Carbo 2 (×)</label><input id="carbo2" type="text" inputmode="decimal" value="1" /></div>
@@ -108,6 +110,7 @@
 
       <div class="food-box" id="food3">
         <div class="food-head"><span>ALIMENTO 3</span><span><span id="sub3">= 0,0</span> <button type="button" class="remove-btn" data-remove="3">×</button></span></div>
+        <div><label for="nome3">Nome do Alimento 3</label><input id="nome3" type="text" placeholder="" /></div>
         <div class="row2">
           <div><label for="peso3">Peso 3 (g)</label><input id="peso3" type="text" inputmode="decimal" placeholder="0" /></div>
           <div><label for="carbo3">Carbo 3 (×)</label><input id="carbo3" type="text" inputmode="decimal" value="1" /></div>
@@ -116,6 +119,7 @@
 
       <div class="food-box" id="food4">
         <div class="food-head"><span>ALIMENTO 4</span><span><span id="sub4">= 0,0</span> <button type="button" class="remove-btn" data-remove="4">×</button></span></div>
+        <div><label for="nome4">Nome do Alimento 4</label><input id="nome4" type="text" placeholder="" /></div>
         <div class="row2">
           <div><label for="peso4">Peso 4 (g)</label><input id="peso4" type="text" inputmode="decimal" placeholder="0" /></div>
           <div><label for="carbo4">Carbo 4 (×)</label><input id="carbo4" type="text" inputmode="decimal" value="1" /></div>
@@ -186,24 +190,29 @@
     };
     const fmt = (n) => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-    function getFoodsSum() {
+    function getFoodsData() {
       let sum = 0;
+      const foods = [];
       for (let i = 1; i <= 4; i++) {
         const box = document.getElementById('food' + i);
         const active = i === 1 || box.classList.contains('show');
+        const nome = document.getElementById('nome' + i).value.trim();
         const p = parseNum(document.getElementById('peso' + i).value) || 0;
         const c = parseNum(document.getElementById('carbo' + i).value);
         const mult = Number.isNaN(c) ? 1 : c;
         const sub = active ? p * mult : 0;
         document.getElementById('sub' + i).textContent = '= ' + fmt(sub);
         sum += sub;
+        if (active && (nome || p > 0)) {
+          foods.push({ i, nome: nome || `Alimento ${i}`, peso: p, mult, sub });
+        }
       }
       document.getElementById('foodSumLabel').textContent = 'Soma: ' + fmt(sum);
-      return sum;
+      return { sum, foods };
     }
 
     function calculate() {
-      const sum = getFoodsSum();
+      const { sum, foods } = getFoodsData();
       const hgt = parseNum(document.getElementById('hgt').value);
       const zeroNeg = document.getElementById('zeroNeg').checked;
       const alertBox = document.getElementById('alertBox');
@@ -243,7 +252,7 @@
       document.getElementById('doseExact').textContent = fmt(exact) + ' UI';
       document.getElementById('doseRound').textContent = rounded + ' UI';
 
-      lastCalc = { time: new Date().toLocaleString('pt-BR'), meal: currentMeal.label, hgt, sum, exact, rounded };
+      lastCalc = { time: new Date().toLocaleString('pt-BR'), meal: currentMeal.label, hgt, sum, exact, rounded, foods };
     }
 
     function renderHist() {
@@ -286,6 +295,7 @@
     document.querySelectorAll('.remove-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const n = btn.dataset.remove;
+        document.getElementById('nome' + n).value = '';
         document.getElementById('peso' + n).value = '';
         document.getElementById('carbo' + n).value = '1';
         document.getElementById('food' + n).classList.remove('show');
@@ -293,7 +303,7 @@
       });
     });
 
-    ['hgt', 'peso1', 'carbo1', 'peso2', 'carbo2', 'peso3', 'carbo3', 'peso4', 'carbo4', 'zeroNeg'].forEach(id => {
+    ['hgt', 'nome1', 'peso1', 'carbo1', 'nome2', 'peso2', 'carbo2', 'nome3', 'peso3', 'carbo3', 'nome4', 'peso4', 'carbo4', 'zeroNeg'].forEach(id => {
       const el = document.getElementById(id);
       el.addEventListener('input', calculate);
       el.addEventListener('change', calculate);
@@ -304,11 +314,14 @@
     document.getElementById('saveBtn').addEventListener('click', () => {
       calculate();
       if (!lastCalc) return;
+      const foodsText = lastCalc.foods.length
+        ? ' • ' + lastCalc.foods.map(f => `${f.nome} (${f.peso}g × ${f.mult})`).join(', ')
+        : '';
       const items = JSON.parse(localStorage.getItem(KEY) || '[]');
       items.unshift({
         time: lastCalc.time,
         meal: lastCalc.meal,
-        info: `HGT ${lastCalc.hgt} • Soma ${fmt(lastCalc.sum)} • Sugerido ${lastCalc.rounded} UI (exato ${fmt(lastCalc.exact)} UI)`
+        info: `HGT ${lastCalc.hgt} • Soma ${fmt(lastCalc.sum)} • Sugerido ${lastCalc.rounded} UI (exato ${fmt(lastCalc.exact)} UI)${foodsText}`
       });
       localStorage.setItem(KEY, JSON.stringify(items.slice(0, 50)));
       renderHist();
