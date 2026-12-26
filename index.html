@@ -24,6 +24,7 @@
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
     .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .badge { background: #ccfbf1; color: var(--teal-dark); font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+    .badge.sync { background: #e0f2fe; color: #075985; }
     .meals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
     .meal-btn { border: 1.5px solid var(--border); background: #fff; border-radius: 12px; padding: 10px; text-align: left; cursor: pointer; }
     .meal-btn.active { border-color: var(--teal); background: #f0fdfa; }
@@ -62,7 +63,7 @@
           <h1 style="margin:0;font-size:20px;">Calculadora de Insulina</h1>
           <div style="font-size:13px;color:var(--muted);">Miguel • Apidra / Humalog / NovoRapid</div>
         </div>
-        <span class="badge">Offline</span>
+        <span class="badge sync" id="syncBadge">Sync ativo</span>
       </div>
 
       <div class="meals" id="meals">
@@ -159,7 +160,7 @@
 
     <section class="card">
       <div class="top">
-        <strong style="font-size:14px;">Histórico recente</strong>
+        <strong style="font-size:14px;">Histórico recente (compartilhado)</strong>
         <button type="button" class="small-btn" id="clearHistBtn">Limpar</button>
       </div>
       <div id="histList" style="margin-top:6px;color:var(--muted);font-size:13px;">Nenhum cálculo salvo ainda.</div>
@@ -177,9 +178,13 @@
   </div>
 
   <script>
+    const DB_BASE = 'https://calculadora-insulina-miguel-default-rtdb.firebaseio.com';
+    const DB_PATH = '/familias/miguel/historico.json';
     const KEY = 'miguel_insulina_hist_v1';
+
     let currentMeal = { key: 'cafe', label: 'Antes do Café', corr: 15, carb: 5 };
     let lastCalc = null;
+    let cloudItems = [];
 
     const parseNum = (v) => {
       if (v === null || v === undefined) return NaN;
@@ -189,6 +194,70 @@
       return Number.isFinite(n) ? n : NaN;
     };
     const fmt = (n) => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+    function loadLocal() {
+      try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; }
+    }
+    function saveLocal(items) {
+      localStorage.setItem(KEY, JSON.stringify(items.slice(0, 80)));
+    }
+
+    function setSyncBadge(text, ok) {
+      const el = document.getElementById('syncBadge');
+      el.textContent = text;
+      el.className = ok ? 'badge sync' : 'badge';
+    }
+
+    async function pullCloud() {
+      if (!navigator.onLine) { setSyncBadge('Offline', false); return; }
+      try {
+        const res = await fetch(`${DB_BASE}${DB_PATH}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const arr = data
+          ? Object.entries(data).map(([id, v]) => ({ id, ...v })).sort((a, b) => (b.ts || 0) - (a.ts || 0))
+          : [];
+        cloudItems = arr.slice(0, 80);
+        saveLocal(cloudItems);
+        renderHist();
+        setSyncBadge('Sync ativo', true);
+      } catch {
+        setSyncBadge('Offline / sem sync', false);
+      }
+    }
+
+    async function pushCloud(entry) {
+      const local = loadLocal();
+      local.unshift(entry);
+      saveLocal(local);
+      renderHist();
+
+      if (!navigator.onLine) { setSyncBadge('Salvo local', false); return; }
+      try {
+        const res = await fetch(`${DB_BASE}${DB_PATH}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(entry)
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        await pullCloud();
+      } catch {
+        setSyncBadge('Erro no sync', false);
+      }
+    }
+
+    async function clearCloud() {
+      saveLocal([]);
+      cloudItems = [];
+      renderHist();
+      if (!navigator.onLine) return;
+      try {
+        await fetch(`${DB_BASE}${DB_PATH}`, { method: 'DELETE' });
+        setSyncBadge('Sync ativo', true);
+      } catch {
+        setSyncBadge('Erro ao limpar', false);
+      }
+    }
 
     function getFoodsData() {
       let sum = 0;
@@ -252,17 +321,17 @@
       document.getElementById('doseExact').textContent = fmt(exact) + ' UI';
       document.getElementById('doseRound').textContent = rounded + ' UI';
 
-      lastCalc = { time: new Date().toLocaleString('pt-BR'), meal: currentMeal.label, hgt, sum, exact, rounded, foods };
+      lastCalc = { time: new Date().toLocaleString('pt-BR'), ts: Date.now(), meal: currentMeal.label, hgt, sum, exact, rounded, foods };
     }
 
     function renderHist() {
-      const items = JSON.parse(localStorage.getItem(KEY) || '[]');
+      const items = cloudItems.length ? cloudItems : loadLocal();
       const el = document.getElementById('histList');
       if (!items.length) {
         el.textContent = 'Nenhum cálculo salvo ainda.';
         return;
       }
-      el.innerHTML = items.slice(0, 12).map(it =>
+      el.innerHTML = items.slice(0, 20).map(it =>
         `<div class="hist-item"><strong>${it.meal}</strong> • ${it.time}<br>${it.info}</div>`
       ).join('');
     }
@@ -317,30 +386,27 @@
       const foodsText = lastCalc.foods.length
         ? ' • ' + lastCalc.foods.map(f => `${f.nome} (${f.peso}g × ${f.mult})`).join(', ')
         : '';
-      const items = JSON.parse(localStorage.getItem(KEY) || '[]');
-      items.unshift({
+      const entry = {
         time: lastCalc.time,
+        ts: lastCalc.ts,
         meal: lastCalc.meal,
         info: `HGT ${lastCalc.hgt} • Soma ${fmt(lastCalc.sum)} • Sugerido ${lastCalc.rounded} UI (exato ${fmt(lastCalc.exact)} UI)${foodsText}`
-      });
-      localStorage.setItem(KEY, JSON.stringify(items.slice(0, 50)));
-      renderHist();
+      };
+      pushCloud(entry);
     });
 
     document.getElementById('basalBtn').addEventListener('click', () => {
-      const items = JSON.parse(localStorage.getItem(KEY) || '[]');
-      items.unshift({ time: new Date().toLocaleString('pt-BR'), meal: 'Glargina (Basal)', info: '47 UI à noite' });
-      localStorage.setItem(KEY, JSON.stringify(items.slice(0, 50)));
-      renderHist();
+      pushCloud({ time: new Date().toLocaleString('pt-BR'), ts: Date.now(), meal: 'Glargina (Basal)', info: '47 UI à noite' });
     });
 
-    document.getElementById('clearHistBtn').addEventListener('click', () => {
-      localStorage.removeItem(KEY);
-      renderHist();
-    });
+    document.getElementById('clearHistBtn').addEventListener('click', clearCloud);
 
     calculate();
     renderHist();
+    pullCloud();
+    setInterval(pullCloud, 15000);
+    window.addEventListener('online', pullCloud);
+    window.addEventListener('offline', () => setSyncBadge('Offline', false));
   </script>
 </body>
 </html>
