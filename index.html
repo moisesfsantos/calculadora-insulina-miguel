@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculadora de Insulina — Miguel</title>
+  <style>
+    :root {
+      --teal: #0f766e;
+      --teal-dark: #115e59;
+      --bg: #f3f7f6;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --danger-bg: #fee2e2;
+      --danger-text: #991b1b;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; }
+    .app { max-width: 560px; margin: 0 auto 84px; display: grid; gap: 12px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .badge { background: #ccfbf1; color: var(--teal-dark); font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+    .meals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .meal-btn { border: 1.5px solid var(--border); background: #fff; border-radius: 12px; padding: 10px; text-align: left; cursor: pointer; }
+    .meal-btn.active { border-color: var(--teal); background: #f0fdfa; }
+    .meal-btn strong { display: block; font-size: 14px; }
+    .meal-btn span { font-size: 12px; color: var(--muted); }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    input { width: 100%; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 16px; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .food-box { border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px; margin-top: 8px; background: #f8fafc; display: none; }
+    .food-box.show { display: block; }
+    .food-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; color: var(--teal-dark); margin-bottom: 6px; }
+    .remove-btn { border: none; background: #fee2e2; color: #991b1b; border-radius: 8px; padding: 2px 8px; cursor: pointer; font-weight: 700; }
+    .add-btn { width: 100%; margin-top: 8px; padding: 10px; border: 1.5px dashed var(--teal); background: #f0fdfa; color: var(--teal-dark); border-radius: 10px; font-weight: 700; cursor: pointer; }
+    .check { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font-size: 13px; color: var(--muted); }
+    .check input { width: auto; margin-top: 2px; }
+    .calc-btn { width: 100%; margin-top: 10px; padding: 12px; border: none; background: var(--teal); color: #fff; border-radius: 12px; font-size: 16px; font-weight: 700; cursor: pointer; }
+    .result { background: linear-gradient(135deg, var(--teal), var(--teal-dark)); color: #fff; border-radius: 14px; padding: 16px; }
+    .res-grid { display: flex; justify-content: space-between; align-items: baseline; margin: 6px 0 10px; }
+    .dose-big { font-size: 40px; font-weight: 800; }
+    .line { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; border-top: 1px solid rgba(255,255,255,.2); }
+    .save-btn { width: 100%; margin-top: 10px; padding: 10px; border: none; border-radius: 10px; background: rgba(255,255,255,.2); color: #fff; font-weight: 700; cursor: pointer; }
+    .alert { padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; margin-top: 8px; display: none; }
+    .alert.warn { display: block; background: var(--warn-bg); color: var(--warn-text); }
+    .alert.danger { display: block; background: var(--danger-bg); color: var(--danger-text); }
+    .hist-item { border-top: 1px solid #e2e8f0; padding: 8px 0; font-size: 13px; }
+    .basal-bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--border); padding: 10px 14px; }
+    .basal-inner { max-width: 560px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; }
+    .small-btn { border: 1px solid var(--teal); background: #f0fdfa; color: var(--teal-dark); border-radius: 999px; padding: 6px 12px; font-weight: 700; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="card">
+      <div class="top">
+        <div>
+          <h1 style="margin:0;font-size:20px;">Calculadora de Insulina</h1>
+          <div style="font-size:13px;color:var(--muted);">Miguel • Apidra / Humalog / NovoRapid</div>
+        </div>
+        <span class="badge">Offline</span>
+      </div>
+
+      <div class="meals" id="meals">
+        <button type="button" class="meal-btn active" data-meal="cafe" data-corr="15" data-carb="5" data-label="Antes do Café">
+          <strong>Antes do Café</strong><span>÷ 15 | Soma ÷ 5</span>
+        </button>
+        <button type="button" class="meal-btn" data-meal="almoco" data-corr="15" data-carb="15" data-label="Antes do Almoço">
+          <strong>Antes do Almoço</strong><span>÷ 15 | Soma ÷ 15</span>
+        </button>
+        <button type="button" class="meal-btn" data-meal="jantar" data-corr="15" data-carb="10" data-label="Antes do Jantar">
+          <strong>Antes do Jantar</strong><span>÷ 15 | Soma ÷ 10</span>
+        </button>
+        <button type="button" class="meal-btn" data-meal="dormir" data-corr="30" data-carb="20" data-label="Antes de Dormir">
+          <strong>Antes de Dormir</strong><span>÷ 30 | Soma ÷ 20</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="card">
+      <label for="hgt">HGT Atual (mg/dL)</label>
+      <input id="hgt" type="text" inputmode="decimal" placeholder="Ex.: 180" />
+
+      <div class="top" style="margin-top:12px;">
+        <strong style="font-size:14px;">Alimentos da Refeição (até 4)</strong>
+        <span id="foodSumLabel" style="font-size:12px;color:var(--muted);font-weight:700;">Soma: 0,0</span>
+      </div>
+
+      <div class="food-box show" id="food1">
+        <div class="food-head"><span>ALIMENTO 1</span><span id="sub1">= 0,0</span></div>
+        <div class="row2">
+          <div><label for="peso1">Peso 1 (g)</label><input id="peso1" type="text" inputmode="decimal" placeholder="0" /></div>
+          <div><label for="carbo1">Carbo 1 (×)</label><input id="carbo1" type="text" inputmode="decimal" value="1" /></div>
+        </div>
+      </div>
+
+      <div class="food-box" id="food2">
+        <div class="food-head"><span>ALIMENTO 2</span><span><span id="sub2">= 0,0</span> <button type="button" class="remove-btn" data-remove="2">×</button></span></div>
+        <div class="row2">
+          <div><label for="peso2">Peso 2 (g)</label><input id="peso2" type="text" inputmode="decimal" placeholder="0" /></div>
+          <div><label for="carbo2">Carbo 2 (×)</label><input id="carbo2" type="text" inputmode="decimal" value="1" /></div>
+        </div>
+      </div>
+
+      <div class="food-box" id="food3">
+        <div class="food-head"><span>ALIMENTO 3</span><span><span id="sub3">= 0,0</span> <button type="button" class="remove-btn" data-remove="3">×</button></span></div>
+        <div class="row2">
+          <div><label for="peso3">Peso 3 (g)</label><input id="peso3" type="text" inputmode="decimal" placeholder="0" /></div>
+          <div><label for="carbo3">Carbo 3 (×)</label><input id="carbo3" type="text" inputmode="decimal" value="1" /></div>
+        </div>
+      </div>
+
+      <div class="food-box" id="food4">
+        <div class="food-head"><span>ALIMENTO 4</span><span><span id="sub4">= 0,0</span> <button type="button" class="remove-btn" data-remove="4">×</button></span></div>
+        <div class="row2">
+          <div><label for="peso4">Peso 4 (g)</label><input id="peso4" type="text" inputmode="decimal" placeholder="0" /></div>
+          <div><label for="carbo4">Carbo 4 (×)</label><input id="carbo4" type="text" inputmode="decimal" value="1" /></div>
+        </div>
+      </div>
+
+      <button type="button" class="add-btn" id="addFoodBtn">+ Adicionar Alimento (máx. 4)</button>
+
+      <label class="check">
+        <input type="checkbox" id="zeroNeg" />
+        <span>Zerar correção se HGT for menor que 100 (desmarcado abate o valor negativo do total dos alimentos).</span>
+      </label>
+
+      <button type="button" class="calc-btn" id="calcBtn">Calcular Dose</button>
+      <div class="alert" id="alertBox"></div>
+    </section>
+
+    <section class="result">
+      <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;">
+        <span id="resMeal">ANTES DO CAFÉ</span>
+        <span>Insulina Rápida</span>
+      </div>
+      <div class="res-grid">
+        <div>
+          <div style="font-size:12px;opacity:.9;">Dose Arredondada Sugerida</div>
+          <div class="dose-big" id="doseRound">— UI</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:12px;opacity:.9;">Dose Exata</div>
+          <div style="font-size:20px;font-weight:700;" id="doseExact">— UI</div>
+        </div>
+      </div>
+      <div class="line"><span>Correção: (HGT - 100) ÷ <span id="fCorr">15</span></span><span id="vCorr">—</span></div>
+      <div class="line"><span>Alimentos: Soma ÷ <span id="fCarb">5</span></span><span id="vCarb">—</span></div>
+      <button type="button" class="save-btn" id="saveBtn">Registrar no Histórico</button>
+    </section>
+
+    <section class="card">
+      <div class="top">
+        <strong style="font-size:14px;">Histórico recente</strong>
+        <button type="button" class="small-btn" id="clearHistBtn">Limpar</button>
+      </div>
+      <div id="histList" style="margin-top:6px;color:var(--muted);font-size:13px;">Nenhum cálculo salvo ainda.</div>
+    </section>
+  </main>
+
+  <div class="basal-bar">
+    <div class="basal-inner">
+      <div>
+        <div style="font-size:11px;color:var(--muted);font-weight:700;">INSULINA GLARGINA (BASAL)</div>
+        <strong style="font-size:16px;">47 UI à noite</strong>
+      </div>
+      <button type="button" class="small-btn" id="basalBtn">Registrar 47 UI</button>
+    </div>
+  </div>
+
+  <script>
+    const KEY = 'miguel_insulina_hist_v1';
+    let currentMeal = { key: 'cafe', label: 'Antes do Café', corr: 15, carb: 5 };
+    let lastCalc = null;
+
+    const parseNum = (v) => {
+      if (v === null || v === undefined) return NaN;
+      const clean = String(v).trim().replace(',', '.');
+      if (clean === '') return NaN;
+      const n = Number(clean);
+      return Number.isFinite(n) ? n : NaN;
+    };
+    const fmt = (n) => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+    function getFoodsSum() {
+      let sum = 0;
+      for (let i = 1; i <= 4; i++) {
+        const box = document.getElementById('food' + i);
+        const active = i === 1 || box.classList.contains('show');
+        const p = parseNum(document.getElementById('peso' + i).value) || 0;
+        const c = parseNum(document.getElementById('carbo' + i).value);
+        const mult = Number.isNaN(c) ? 1 : c;
+        const sub = active ? p * mult : 0;
+        document.getElementById('sub' + i).textContent = '= ' + fmt(sub);
+        sum += sub;
+      }
+      document.getElementById('foodSumLabel').textContent = 'Soma: ' + fmt(sum);
+      return sum;
+    }
+
+    function calculate() {
+      const sum = getFoodsSum();
+      const hgt = parseNum(document.getElementById('hgt').value);
+      const zeroNeg = document.getElementById('zeroNeg').checked;
+      const alertBox = document.getElementById('alertBox');
+
+      document.getElementById('resMeal').textContent = currentMeal.label.toUpperCase();
+      document.getElementById('fCorr').textContent = currentMeal.corr;
+      document.getElementById('fCarb').textContent = currentMeal.carb;
+
+      alertBox.className = 'alert';
+      alertBox.textContent = '';
+
+      if (!Number.isNaN(hgt) && hgt < 70) {
+        alertBox.className = 'alert danger';
+        alertBox.textContent = 'Alerta: HGT abaixo de 70 mg/dL (hipoglicemia). Confirme com a equipe médica antes de aplicar.';
+      } else if (!Number.isNaN(hgt) && hgt < 100) {
+        alertBox.className = 'alert warn';
+        alertBox.textContent = 'Atenção: HGT abaixo de 100 mg/dL. A correção será negativa ou zerada conforme a receita.';
+      }
+
+      if (Number.isNaN(hgt)) {
+        document.getElementById('doseRound').textContent = '— UI';
+        document.getElementById('doseExact').textContent = '— UI';
+        document.getElementById('vCorr').textContent = '—';
+        document.getElementById('vCarb').textContent = fmt(sum / currentMeal.carb) + ' UI';
+        lastCalc = null;
+        return;
+      }
+
+      let corrUI = (hgt - 100) / currentMeal.corr;
+      if (corrUI < 0 && zeroNeg) corrUI = 0;
+      const carbUI = sum / currentMeal.carb;
+      const exact = Math.max(0, corrUI + carbUI);
+      const rounded = Math.round(exact);
+
+      document.getElementById('vCorr').textContent = fmt(corrUI) + ' UI';
+      document.getElementById('vCarb').textContent = fmt(carbUI) + ' UI';
+      document.getElementById('doseExact').textContent = fmt(exact) + ' UI';
+      document.getElementById('doseRound').textContent = rounded + ' UI';
+
+      lastCalc = { time: new Date().toLocaleString('pt-BR'), meal: currentMeal.label, hgt, sum, exact, rounded };
+    }
+
+    function renderHist() {
+      const items = JSON.parse(localStorage.getItem(KEY) || '[]');
+      const el = document.getElementById('histList');
+      if (!items.length) {
+        el.textContent = 'Nenhum cálculo salvo ainda.';
+        return;
+      }
+      el.innerHTML = items.slice(0, 12).map(it =>
+        `<div class="hist-item"><strong>${it.meal}</strong> • ${it.time}<br>${it.info}</div>`
+      ).join('');
+    }
+
+    document.querySelectorAll('.meal-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.meal-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentMeal = {
+          key: btn.dataset.meal,
+          label: btn.dataset.label,
+          corr: Number(btn.dataset.corr),
+          carb: Number(btn.dataset.carb)
+        };
+        calculate();
+      });
+    });
+
+    document.getElementById('addFoodBtn').addEventListener('click', () => {
+      for (let i = 2; i <= 4; i++) {
+        const box = document.getElementById('food' + i);
+        if (!box.classList.contains('show')) {
+          box.classList.add('show');
+          calculate();
+          return;
+        }
+      }
+    });
+
+    document.querySelectorAll('.remove-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const n = btn.dataset.remove;
+        document.getElementById('peso' + n).value = '';
+        document.getElementById('carbo' + n).value = '1';
+        document.getElementById('food' + n).classList.remove('show');
+        calculate();
+      });
+    });
+
+    ['hgt', 'peso1', 'carbo1', 'peso2', 'carbo2', 'peso3', 'carbo3', 'peso4', 'carbo4', 'zeroNeg'].forEach(id => {
+      const el = document.getElementById(id);
+      el.addEventListener('input', calculate);
+      el.addEventListener('change', calculate);
+    });
+
+    document.getElementById('calcBtn').addEventListener('click', calculate);
+
+    document.getElementById('saveBtn').addEventListener('click', () => {
+      calculate();
+      if (!lastCalc) return;
+      const items = JSON.parse(localStorage.getItem(KEY) || '[]');
+      items.unshift({
+        time: lastCalc.time,
+        meal: lastCalc.meal,
+        info: `HGT ${lastCalc.hgt} • Soma ${fmt(lastCalc.sum)} • Sugerido ${lastCalc.rounded} UI (exato ${fmt(lastCalc.exact)} UI)`
+      });
+      localStorage.setItem(KEY, JSON.stringify(items.slice(0, 50)));
+      renderHist();
+    });
+
+    document.getElementById('basalBtn').addEventListener('click', () => {
+      const items = JSON.parse(localStorage.getItem(KEY) || '[]');
+      items.unshift({ time: new Date().toLocaleString('pt-BR'), meal: 'Glargina (Basal)', info: '47 UI à noite' });
+      localStorage.setItem(KEY, JSON.stringify(items.slice(0, 50)));
+      renderHist();
+    });
+
+    document.getElementById('clearHistBtn').addEventListener('click', () => {
+      localStorage.removeItem(KEY);
+      renderHist();
+    });
+
+    calculate();
+    renderHist();
+  </script>
+</body>
+</html>
